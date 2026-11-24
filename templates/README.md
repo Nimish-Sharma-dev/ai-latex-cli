@@ -1,78 +1,75 @@
-# templates/ — Predefined LaTeX Boilerplate Templates
+# `templates/` — Pre-Validated Academic & Technical LaTeX Templates
 
-This directory contains the base `.tex` template files that the AI LaTeX CLI
-uses as starting points for new documents.
-
-The key design principle here is **template injection over LLM hallucination**:
-rather than asking the AI to generate a full IEEE format document structure from
-scratch (which risks subtle formatting errors), the system loads a proven,
-pre-validated template and uses the LLM only to fill in the scientific content.
+This directory houses the standard base `.tex` template catalog used by the **AI LaTeX CLI (`latex-ai`)** for rapid document scaffolding and publication report generation.
 
 ---
 
-## Template Trigger Keywords
+## 💡 Core Philosophy: Pre-Validated Injection
 
-The `fs_manager.select_template()` function matches these keywords from the user's
-prompt to select the appropriate template:
-
-| User Prompt Keywords | Template Selected |
-|----------------------|-------------------|
-| `ieee`, `conference`, `embc`, `tbme` | `ieee_paper.tex` |
-| `slides`, `presentation`, `beamer`, `lecture`, `talk` | `presentation.tex` |
-| `clinical`, `trial`, `protocol`, `rct`, `irb` | `clinical_protocol.tex` |
-| *(default — no other match)* | `standard_article.tex` |
+The central engineering principle is **deterministic template injection over unconstrained LLM synthesis**:
+Instead of requiring an LLM to guess complex document class declarations, geometry margins, font settings, and package preambles (which frequently triggers subtle syntax errors and compilation crashes), `latex-ai` loads a battle-tested, pre-compiled template and injects validated scientific narrative into designated placeholders.
 
 ---
 
-## Template Design Conventions
+## 📚 Complete Template Catalog
 
-All templates in this directory follow these conventions:
+| Template File | Trigger Keywords | Document Class | Primary Target |
+| :--- | :--- | :--- | :--- |
+| **`ieee_paper.tex`** | `ieee`, `conference`, `embc`, `tbme`, `transactions` | `\documentclass[10pt,journal,compsoc]{IEEEtran}` | IEEE Transactions and double-column conference papers |
+| **`acm_paper.tex`** | `acm`, `sigconf`, `proceedings`, `association` | `\documentclass[sigconf]{acmart}` | Official ACM Conference Proceedings |
+| **`springer-lncs.tex`** | `springer`, `lncs`, `lecture notes` | `\documentclass{llncs}` | Springer Lecture Notes in Computer Science |
+| **`clinical_protocal.tex`** | `clinical`, `protocol`, `trial`, `rct`, `irb`, `ide` | `\documentclass[11pt,a4paper]{article}` | IRB & FDA Clinical Study Protocols & Regulatory IDE Filings |
+| **`project_report.tex`** | `project report`, `thesis`, `dissertation`, `capstone` | `\documentclass[12pt,a4paper]{report}` | Comprehensive multi-chapter engineering thesis & capstone reports |
+| **`presentation.tex`** | `slides`, `presentation`, `beamer`, `deck`, `defense` | `\documentclass[aspectratio=169]{beamer}` | 16:9 widescreen modern Beamer presentation deck |
+| **`standard_article.tex`** | `article`, `essay`, `report`, `standard`, `paper` | `\documentclass[11pt,a4paper]{article}` | General technical whitepapers, essays, and preprints |
 
-### 1. Placeholder Markers
+---
 
-Templates use `%[PLACEHOLDER: ...]` comments to mark locations where the AI
-should inject content:
+## 🏷️ Standard Placeholder Markers
 
-```latex
-%[PLACEHOLDER: TITLE]
-\title{Your Title Here}
+Templates use standardized substitution markers allowing `src/core/fs_manager.py` and `src/core/report_generator.py` to inject content safely:
 
-%[PLACEHOLDER: ABSTRACT]
-\begin{abstract}
-  Insert abstract here.
-\end{abstract}
+| Marker | Description |
+| :--- | :--- |
+| `<<<DOCUMENT_TITLE>>>` | Title of the paper or document |
+| `<<<AUTHOR_NAME>>>` | Author(s) name |
+| `<<<INSTITUTION_NAME>>>` | Academic institution or company affiliation |
+| `<<<AUTHOR_EMAIL>>>` | Contact email address |
+| `<<<ABSTRACT_CONTENT>>>` | Dense technical abstract summary |
+| `<<<KEYWORDS>>>` | Comma-separated keyword list |
+| `<<<SECTION_INTRODUCTION>>>` | Problem statement, background, and contributions |
+| `<<<SECTION_METHODOLOGY>>>` | Architecture, data processing, and algorithms |
+| `<<<SECTION_RESULTS>>>` | Empirical evaluation and discussion |
+| `<<<SECTION_CONCLUSION>>>` | Summary and future work |
+
+---
+
+## 🧠 Dynamic Format Memory & Registration
+
+In addition to static files in `templates/`, the system supports **dynamic format registration**:
+
+```bash
+# Register a custom format via CLI
+latex-ai add-format "neurips" --template-file templates/standard_article.tex --document-class article --margin 1.0in --desc "NeurIPS conference layout"
+
+# Or teach the system via natural language
+latex-ai learn "Here is a new Springer LNCS two column format with 1.2in margin and llncs document class"
 ```
 
-This allows `fs_manager.py` to perform targeted replacements rather than
-relying on the LLM to correctly re-typeset the entire document header.
-
-### 2. Package Completeness
-
-Each template includes all packages likely to be needed for its document class,
-rather than a minimal set. This prevents the most common class of compilation
-errors: missing packages.
-
-### 3. Section Scaffolding
-
-Templates include empty (but labeled) sections for the expected document
-structure. This gives the AI context about what sections exist, preventing
-it from duplicating or misplacing content.
----
-
-## Adding a New Template
-
-To add a new template:
-
-1. Create a `.tex` file in this directory following the conventions above
-2. Validate that it compiles cleanly: `pdflatex -interaction=nonstopmode yourtemplate.tex`
-3. Add it to the keyword trigger map in `src/core/fs_manager.py`
-4. Update this README with the new template's entry in the tables above
-5. Add a test in `tests/test_fs_manager.py` verifying the keyword triggers select it correctly
+All registered formats are persisted in `.latex_ai/registry.json` and become immediately available for selection:
+```bash
+latex-ai report . --format neurips
+```
 
 ---
 
-## Template Validation
+## 🛠️ Adding a New Base Template
 
-The CI pipeline (`.github/workflows/main-ci.yml`) automatically compiles every
-template in this directory on every push to `main`. A template that fails to
-compile will block the merge.
+1. Create `<template_name>.tex` in `templates/`.
+2. Ensure the template compiles without errors:
+   ```bash
+   pdflatex -interaction=nonstopmode <template_name>.tex
+   ```
+3. Include standard packages (`amsmath`, `graphicx`, `booktabs`, `hyperref`, `cite`, `microtype`).
+4. Register the trigger keywords in `templates/intents.json` and `src/core/fs_manager.py`.
+5. Add a unit test verifying template discovery in `tests/test_fs_manager.py`.

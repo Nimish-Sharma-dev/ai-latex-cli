@@ -1,142 +1,88 @@
-# src/api/ — LLM API Communication Layer
+# `src/api/` — Multi-Provider LLM Intelligence Layer
 
-This package contains all logic for communicating with the **DeepSeek LLM API**.
-It acts as the intelligence engine of the system — translating user intent into
-structured, compilation-ready LaTeX code.
+This package contains the multi-provider artificial intelligence engine that powers the **AI LaTeX CLI (`latex-ai`)**. It translates user prompts, codebase static audit data, and compilation error diagnostics into structured, compilation-ready LaTeX manuscripts and clean Python code.
 
 ---
 
-## Files
+## 🏗️ Architecture & Module Breakdown
 
-| File | Description |
-|------|-------------|
-| `__init__.py` | Package marker |
-| `deepseek.py` | DeepSeek API client — all LLM calls originate here |
-
----
-
-## Why This Layer Exists
-
-Keeping API logic isolated in its own package provides several benefits:
-
-1. **Swappability** — If you want to replace DeepSeek with another model (e.g., GPT-4, Claude, Mistral), you only change this file. The CLI and core layers remain untouched.
-2. **Testability** — Unit tests can mock this layer entirely, so CLI and compiler tests don't require a live API key.
-3. **Prompt Management** — All system prompts and prompt templates live here, making them easy to tune without touching application logic.
-
----
-
-## DeepSeek API Configuration
-
-DeepSeek exposes an **OpenAI-compatible REST API**, which means the `openai` Python SDK
-can communicate with it by simply overriding the `base_url`:
-
-```
-Base URL:  https://api.deepseek.com/v1
-Model:     deepseek-chat  (or deepseek-coder for code-heavy tasks)
-Auth:      Bearer token via DEEPSEEK_API_KEY environment variable
-```
-
-### Environment Variables
-
-All configuration is loaded from a `.env` file (never hardcoded):
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DEEPSEEK_API_KEY` | ✅ Yes | Your DeepSeek API key |
-| `DEEPSEEK_MODEL` | Optional | Model name (default: `deepseek-chat`) |
-| `DEEPSEEK_BASE_URL` | Optional | API base URL (default: `https://api.deepseek.com/v1`) |
-| `DEEPSEEK_MAX_TOKENS` | Optional | Max tokens per response (default: `4096`) |
-| `DEEPSEEK_TEMPERATURE` | Optional | Sampling temperature (default: `0.2` for deterministic LaTeX) |
-
-### Getting Your API Key
-
-1. Visit [https://platform.deepseek.com]
-2. Create an account and navigate to API Keys
-3. Generate a key and paste it into your `.env` file:
-   ```env
-   DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-   ```
-
----
-
-## System Prompt Design
-
-The system prompt is the most critical part of this layer. It instructs the model to:
-
-1. **Output only valid LaTeX** — No explanatory prose, no markdown fences, no commentary
-2. **Preserve existing structure** — When editing, only modify the requested section
-3. **Use correct LaTeX packages** — Based on the document type (article, beamer, IEEE)
-4. **Follow biomedical conventions** — Use `\SI{}{}` for units, proper citation formats, etc.
-5. **Generate compilable code** — Every output must pass `pdflatex` without errors
-
-### System Prompt Template (conceptual):
-
-```
-You are an expert LaTeX typesetting assistant specializing in biomedical 
-engineering and healthcare documentation.
-
-Rules:
-- Output ONLY raw LaTeX code. No explanations, no markdown, no backticks.
-- All code must compile with pdflatex without errors.
-- Use standard biomedical conventions: SI units, proper citation styles, 
-  structured abstract formats for clinical papers.
-- When editing an existing document, preserve all content outside the 
-  requested section. Only modify what was asked.
-- When fixing compilation errors, output the complete corrected document.
+```text
+src/api/
+├── config.py       # Configuration settings, provider selection, and API credentials
+├── llm_client.py   # Multi-provider unified LLM client with retry logic and prompt builders
+├── deepseek.py     # Backward-compatible functional interface and specialized LaTeX prompts
+└── __init__.py     # Package exports
 ```
 
 ---
 
-## API Functions
+## 🔌 Supported AI Providers
 
-### `generate(prompt, template_content) → str`
+The system is architected for **zero credit lock-in**. Users can run completely offline with no API keys, use free-tier cloud endpoints, or connect private local models:
 
-Called by `latex-ai init`. Takes a user prompt and a template's content,
-and returns a fully populated `.tex` document body.
-
-**Input:** User prompt + base template LaTeX  
-**Output:** Complete `.tex` file content as a string
-
----
-
-### `edit(prompt, file_content) → str`
-
-Called by `latex-ai edit`. Takes an edit instruction and the current file content,
-and returns the modified `.tex` content.
-
-**Input:** Edit instruction + current `.tex` file content  
-**Output:** Updated `.tex` file content as a string
+| Provider | Configuration Key | Default Model | Pricing & Quota | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| **Antigravity Engine** *(Default)* | `DEFAULT_LLM_PROVIDER=antigravity` | Built-in Engine | **100% Free** (No API Key Required) | Offline generation, zero-setup onboarding, air-gapped systems |
+| **Google Gemini** | `GEMINI_API_KEY` | `gemini-1.5-flash` | **Free Tier** (15 RPM / 1M TPM) | Long context codebase analysis, rapid LaTeX synthesis |
+| **Groq Cloud** | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | **Free Tier** (30 RPM / 100k TPD) | Ultra-low latency code generation and table synthesis |
+| **Ollama (Local)** | `OLLAMA_BASE_URL` | `llama3.2` | **100% Free** (Local Hardware) | Completely private, local workstation execution |
+| **DeepSeek API** | `DEEPSEEK_API_KEY` | `deepseek-chat` | Commercial Pay-per-token | Deep mathematical reasoning and intricate proofs |
 
 ---
 
-### `fix(error_log, file_content) → str`
+## ⚙️ Configuration & Environment Setup
 
-Called by `latex-ai fix`. Takes a LaTeX compilation error log and the faulty file,
-and returns a corrected version.
+All provider credentials are automatically resolved from your local `.env` file (or system environment variables) via `src/api/config.py`:
 
-**Input:** `pdflatex` error log + broken `.tex` file content  
-**Output:** Corrected `.tex` file content as a string
+```ini
+# .env Configuration Example
+
+# Choose active default provider: antigravity, gemini, groq, ollama, or deepseek
+DEFAULT_LLM_PROVIDER=antigravity
+
+# Google Gemini API
+GEMINI_API_KEY=AIzaSy...
+GEMINI_MODEL=gemini-1.5-flash
+
+# Groq Cloud API
+GROQ_API_KEY=gsk_...
+GROQ_MODEL=llama-3.3-70b-versatile
+
+# Local Ollama Endpoint
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2
+
+# DeepSeek API (OpenAI-compatible)
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+```
+
+Check your active provider status in the terminal anytime:
+```bash
+latex-ai config
+```
 
 ---
 
-### `generate_table(prompt, context) → str`
+## 🧩 Module Details
 
-Called by `latex-ai table`. Generates a standalone LaTeX `tabular` or `longtable`
-environment from a natural language description.
+### 1. `src/api/llm_client.py` (`LLMClient`)
+The core interface bridging high-level document synthesis commands with AI endpoints:
+- **`generate_completion(prompt, system_prompt, max_tokens, temperature)`:** Dispatches requests to the active provider with exponential backoff and timeout handling.
+- **`clean_latex_output(raw_text)`:** Strips conversational filler, preamble explanations, and enclosing markdown code fences (` ```latex ... ``` `), returning pure, compilable LaTeX code.
+- **`parse_json_response(raw_text)`:** Extracts structured JSON dictionaries from model responses for intent detection in `latex-ai learn` and code plan generation in `latex-ai build`.
 
-**Input:** Table description prompt + surrounding document context  
-**Output:** LaTeX table environment as a string
+### 2. `src/api/deepseek.py`
+Provides backward compatibility with the original DeepSeek wrapper and hosts domain-tuned prompt templates:
+- **`call_llm(prompt, template)`:** Fills base LaTeX template placeholders using structured prompts.
+- **`generate(prompt)`:** Generates raw document bodies without templates.
+- **`edit(latex_code, prompt, section_name)`:** Surgically edits a specific section or the entire document.
+- **`fix(latex_code, error_log)`:** Analyzes compiler log errors and outputs an auto-repaired `.tex` string.
+- **`generate_table(prompt, caption)`:** Generates standalone `booktabs` LaTeX tables with aligned columns.
 
----
-
-## Token & Cost Management
-
-- Temperature is set low (`0.2`) for LaTeX generation to maximize determinism
-- `max_tokens` is capped at `4096` by default to control costs
-- The full file content is always sent as context (not just the relevant section),
-  so the model can maintain consistency with existing structure and packages
-- For very large documents (> ~8000 tokens), a summarization pre-pass may be needed
-  before sending to the model — this is noted as a future improvement in `FUTURE_SCOPE.md`
-
----
-
+### 3. `src/api/config.py`
+Uses `pydantic-settings` to manage strongly-typed application configuration:
+- Auto-detects available API keys.
+- Fallback sequence: Antigravity → Gemini → Groq → Ollama → DeepSeek.
+- Validates model temperature and token limits to ensure deterministic LaTeX syntax.
