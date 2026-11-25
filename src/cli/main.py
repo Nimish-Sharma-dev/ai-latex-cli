@@ -21,6 +21,12 @@ from ..core.repo_auditor import RepoAuditor
 from ..core.report_generator import ReportGenerator
 from ..core.project_coder import ProjectCoder
 from ..core.registry_manager import RegistryManager
+from ..core.markdown_converter import MarkdownConverter
+from ..core.dependency_scanner import DependencyScanner
+from ..core.complexity_analyzer import ComplexityAnalyzer
+from ..core.latex_linter import LaTeXLinter
+from ..core.template_engine import TemplateEngine
+from ..core.export_manager import ExportManager
 from ..api.llm_client import LLMClient
 from ..api import deepseek
 from ..api.config import get_settings
@@ -682,6 +688,223 @@ def learn(
     if not (res["skills_added"] or res["harnesses_added"] or res["formats_added"]):
         entry = reg.register_skill(name="custom_entry", source_or_repo=instruction, description=instruction)
         console.print(f"  • [bold green]+ Saved into Knowledge Base:[/bold green] [cyan]{entry['name']}[/cyan]")
+
+
+# ── Production Analysis, Conversion, Linting & Export Commands ───────────────
+
+
+@app.command()
+def convert(
+    input_file: str = typer.Argument(..., help="Path to Markdown (.md) file to convert"),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Output .tex file path"),
+    fragment: bool = typer.Option(False, "--fragment", help="Output LaTeX body fragment without preamble"),
+    compile_pdf: bool = typer.Option(False, "--compile", "-c", help="Compile generated .tex to PDF")
+):
+    """Convert a Markdown document to publication-ready LaTeX without Pandoc."""
+    in_path = Path(input_file)
+    if not in_path.exists():
+        console.print(f"[red]Error: File not found: {input_file}[/red]")
+        raise typer.Exit(code=2)
+
+    md_text = in_path.read_text(encoding="utf-8")
+    converter = MarkdownConverter()
+    latex_out = converter.convert_fragment(md_text) if fragment else converter.convert(md_text)
+
+    out_path = Path(output) if output else in_path.with_suffix(".tex")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(latex_out, encoding="utf-8")
+    console.print(f"[bold green][OK][/bold green] Converted [cyan]{in_path}[/cyan] -> [cyan]{out_path}[/cyan]")
+
+    if compile_pdf and not fragment:
+        c = LaTeXCompiler()
+        res = c.compile(out_path)
+        if res["success"]:
+            console.print(f"[PDF] Compiled PDF: [bold green]{res['pdf_path']}[/bold green]")
+        else:
+            console.print(f"[yellow][NOTICE][/yellow] {res.get('error')}")
+
+
+@app.command()
+def lint(
+    file: str = typer.Argument(..., help="Path to .tex file to lint and validate"),
+    json_output: bool = typer.Option(False, "--json", help="Output lint results as JSON")
+):
+    """Statically lint a LaTeX document for syntax errors, broken references, and style issues."""
+    tex_path = Path(file)
+    if not tex_path.exists():
+        console.print(f"[red]Error: File not found: {file}[/red]")
+        raise typer.Exit(code=2)
+
+    linter = LaTeXLinter(tex_path)
+    report_obj = linter.lint()
+
+    if json_output:
+        import json
+        payload = {
+            "is_valid": report_obj.is_valid,
+            "score": report_obj.score,
+            "summary": report_obj.summary,
+            "errors": [{"rule": i.rule, "message": i.message, "line": i.line, "suggestion": i.suggestion} for i in report_obj.errors],
+            "warnings": [{"rule": i.rule, "message": i.message, "line": i.line, "suggestion": i.suggestion} for i in report_obj.warnings],
+            "info": [{"rule": i.rule, "message": i.message, "line": i.line, "suggestion": i.suggestion} for i in report_obj.info],
+        }
+        console.print_json(json.dumps(payload, indent=2))
+        return
+
+    status_color = "green" if report_obj.is_valid else "red"
+    console.print(Panel.fit(
+        f"[bold {status_color}]LaTeX Lint Report: {tex_path.name}[/bold {status_color}]\n"
+        f"Score: [bold]{report_obj.score}/100[/bold] | Valid: [bold]{report_obj.is_valid}[/bold]\n"
+        f"{report_obj.summary}",
+        border_style=status_color
+    ))
+
+    for err in report_obj.errors:
+        loc = f"L{err.line}" if err.line else "-"
+        console.print(f"  [red][ERROR][/red] ({loc}) [bold]{err.rule}[/bold]: {err.message}")
+    for warn in report_obj.warnings:
+        loc = f"L{warn.line}" if warn.line else "-"
+        console.print(f"  [yellow][WARN][/yellow]  ({loc}) [bold]{warn.rule}[/bold]: {warn.message}")
+    for info in report_obj.info:
+        loc = f"L{info.line}" if info.line else "-"
+        console.print(f"  [cyan][INFO][/cyan]  ({loc}) [bold]{info.rule}[/bold]: {info.message}")
+
+
+@app.command()
+def deps(
+    repo_path: str = typer.Argument(".", help="Path to repository to scan for dependencies"),
+    sbom: bool = typer.Option(False, "--sbom", help="Output SPDX-lite Software Bill of Materials"),
+    json_output: bool = typer.Option(False, "--json", help="Output dependency scan as JSON")
+):
+    """Scan repository dependencies, licenses, and known vulnerabilities."""
+    scanner = DependencyScanner()
+    if sbom:
+        console.print(scanner.generate_sbom(repo_path))
+        return
+
+    data = scanner.scan(repo_path)
+    if json_output:
+        import json
+        console.print_json(json.dumps(data, indent=2))
+        return
+
+    lic = data.get("license", {})
+    console.print(Panel.fit(
+        f"[bold cyan]Dependency & Security Scan[/bold cyan]\n"
+        f"Manifests: {len(data.get('manifests_found', []))} | Total Deps: {data.get('total_dependencies', 0)}\n"
+        f"License: [green]{lic.get('type', 'Unknown')}[/green] ({lic.get('file', 'N/A')})\n"
+        f"Vulnerabilities: [bold {'red' if data.get('vulnerabilities') else 'green'}]{len(data.get('vulnerabilities', []))}[/bold {'red' if data.get('vulnerabilities') else 'green'}]",
+        border_style="cyan"
+    ))
+
+    if data.get("vulnerabilities"):
+        for v in data["vulnerabilities"]:
+            console.print(f"  [red][VULN][/red] {v['package']} ({v['installed_version']}) - {v['severity']}: {v['advisory']}")
+
+
+@app.command()
+def complexity(
+    repo_path: str = typer.Argument(".", help="Path to repository to analyze"),
+    json_output: bool = typer.Option(False, "--json", help="Output complexity metrics as JSON")
+):
+    """Analyze cyclomatic/cognitive complexity, Halstead metrics, duplication, and dead code."""
+    analyzer = ComplexityAnalyzer()
+    with console.status("[bold cyan]Analyzing code complexity and quality metrics..."):
+        data = analyzer.analyze(repo_path)
+
+    if json_output:
+        import json
+        console.print_json(json.dumps(data, indent=2))
+        return
+
+    console.print(Panel.fit(
+        f"[bold cyan]Code Complexity & Quality Report[/bold cyan]\n"
+        f"Grade: [bold green]{data['quality_grade']}[/bold green] | "
+        f"Avg CC: {data['average_cyclomatic_complexity']} | "
+        f"Avg MI: {data['average_maintainability_index']}\n"
+        f"Files: {data['files_analyzed']} | Functions: {data['total_functions']} | Classes: {data['total_classes']}\n"
+        f"Duplicates: {len(data['duplicates'])} | Dead Code Candidates: {len(data['dead_code'])}",
+        border_style="cyan"
+    ))
+
+    if data.get("hotspots"):
+        table = Table(title="Complexity Hotspots", border_style="yellow")
+        table.add_column("File", style="cyan")
+        table.add_column("Function", style="bold")
+        table.add_column("CC", justify="right")
+        table.add_column("Cognitive", justify="right")
+        table.add_column("Risk", style="magenta")
+        for h in data["hotspots"][:10]:
+            table.add_row(h["file"], h["function"], str(h["cyclomatic"]), str(h["cognitive"]), h["classification"])
+        console.print(table)
+
+
+@app.command()
+def export(
+    target: str = typer.Argument(..., help="Path to .tex file (or project directory for overleaf/archive/manifest)"),
+    format: str = typer.Option("html", "--format", "-f", help="Export format: html, text, docx, overleaf, archive, manifest"),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Output file path")
+):
+    """Export a LaTeX project or document to HTML, plain text, DOCX, Overleaf ZIP, tar.gz, or MANIFEST.json."""
+    target_path = Path(target)
+    if not target_path.exists():
+        console.print(f"[red]Error: Target not found: {target}[/red]")
+        raise typer.Exit(code=2)
+
+    project_dir = target_path if target_path.is_dir() else target_path.parent
+    mgr = ExportManager(project_dir)
+    out_p = Path(output) if output else None
+    fmt = format.lower().strip()
+
+    if fmt == "html":
+        res_path = mgr.export_html(target_path, out_p)
+    elif fmt in ("text", "txt"):
+        res_path = mgr.export_text(target_path, out_p)
+    elif fmt == "docx":
+        res_path = mgr.export_docx_scaffold(target_path, out_p)
+    elif fmt == "overleaf":
+        res_path = mgr.export_overleaf(out_p)
+    elif fmt == "archive":
+        res_path = mgr.export_archive(out_p)
+    elif fmt == "manifest":
+        res_path = mgr.generate_manifest(out_p)
+    else:
+        console.print(f"[red]Unsupported export format: {format}[/red]")
+        raise typer.Exit(code=2)
+
+    console.print(f"[bold green][OK][/bold green] Exported ({fmt.upper()}) -> [cyan]{res_path}[/cyan]")
+
+
+@app.command()
+def render(
+    template: str = typer.Argument(..., help="Template filename or path"),
+    var: Optional[list[str]] = typer.Option(None, "--var", "-v", help="Context variables as key=value"),
+    output: Optional[str] = typer.Option(None, "--output", "-o", help="Output file path")
+):
+    """Render a LaTeX template using the Template Inheritance Engine."""
+    tpl_path = Path(template)
+    search_dirs = [tpl_path.parent] if tpl_path.exists() else []
+    search_dirs.append(Path("templates"))
+    engine = TemplateEngine(template_dirs=search_dirs)
+
+    context = {}
+    for item in (var or []):
+        if "=" in item:
+            k, v = item.split("=", 1)
+            context[k.strip()] = v.strip()
+
+    if tpl_path.exists():
+        rendered = engine.render(tpl_path.name, context)
+    else:
+        rendered = engine.render(template, context)
+
+    if output:
+        out_p = Path(output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(rendered, encoding="utf-8")
+        console.print(f"[bold green][OK][/bold green] Rendered -> [cyan]{out_p}[/cyan]")
+    else:
+        console.print(rendered)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,12 @@ from .citation_manager import CitationManager
 from .project_coder import ProjectCoder
 from .report_generator import ReportGenerator
 from .registry_manager import RegistryManager
+from .markdown_converter import MarkdownConverter, markdown_to_latex
+from .dependency_scanner import DependencyScanner
+from .complexity_analyzer import ComplexityAnalyzer
+from .latex_linter import LaTeXLinter, LintReport, LintIssue, lint_tex_file
+from .template_engine import TemplateEngine, render_template
+from .export_manager import ExportManager
 
 __all__ = [
     "FileSystemManager",
@@ -17,4 +23,15 @@ __all__ = [
     "ProjectCoder",
     "ReportGenerator",
     "RegistryManager",
+    "MarkdownConverter",
+    "markdown_to_latex",
+    "DependencyScanner",
+    "ComplexityAnalyzer",
+    "LaTeXLinter",
+    "LintReport",
+    "LintIssue",
+    "lint_tex_file",
+    "TemplateEngine",
+    "render_template",
+    "ExportManager",
 ]

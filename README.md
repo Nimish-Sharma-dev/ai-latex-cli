@@ -46,6 +46,12 @@ Eliminate the headache of LaTeX boilerplate, package conflicts, manual bibliogra
 * 🧠 **Persistent Memory System:** Automatically stores skills, testing harnesses, and custom formatting rules forever in `.latex_ai/registry.json`.
 * 💰 **100% Free AI Execution:** Runs out-of-the-box using the built-in Antigravity engine with zero API keys required, or with free-tier providers (Google Gemini, Groq, Ollama, DeepSeek).
 * 🩺 **Automated LaTeX Self-Healing:** Catches `pdflatex` / `xelatex` compiler errors, parses terminal logs down to the exact offending line, and automatically diagnoses and repairs syntax errors.
+* 🔄 **Pure-Python Markdown-to-LaTeX (`latex-ai convert`):** Converts GFM tables, nested lists, math passthrough, code blocks, and images to LaTeX with zero Pandoc dependency.
+* 🛡️ **Supply-Chain & Dependency Auditing (`latex-ai deps`):** Multi-ecosystem manifest scanner (Python, Node, Rust, Go, Java, Ruby, .NET) with license detection, vulnerability heuristics, and SPDX-lite SBOM export.
+* 📊 **AST Code Complexity & Quality Grading (`latex-ai complexity`):** Computes Cyclomatic & Cognitive complexity, Halstead metrics, Maintainability Index, code duplication, and dead code candidates.
+* ✅ **Static LaTeX Linter (`latex-ai lint`):** Validates environments, braces, citations, figure paths, duplicate labels, and typography rules with a 0–100 quality score.
+* 🧩 **Template Inheritance Engine (`latex-ai render`):** Pure-Python Jinja2-style `extends`, `block`, `include`, loops, conditionals, and LaTeX auto-escaping.
+* 📦 **Multi-Format Export Manager (`latex-ai export`):** Exports LaTeX projects to HTML5+MathJax, plain text, valid OOXML `.docx`, Overleaf ZIP bundles, `.tar.gz` archives, and SHA-256 `MANIFEST.json`.
 
 ---
 
@@ -379,6 +385,12 @@ ai-latex-cli/
 │   │   ├── project_coder.py     # Autonomous project scaffolding engine
 │   │   ├── report_generator.py  # Dense LaTeX report synthesizer (zero placeholders)
 │   │   ├── registry_manager.py  # Persistent memory registry (.latex_ai/registry.json)
+│   │   ├── markdown_converter.py# Pure-Python Markdown-to-LaTeX converter
+│   │   ├── dependency_scanner.py# Multi-ecosystem dependency, license & SBOM scanner
+│   │   ├── complexity_analyzer.py# AST cyclomatic/cognitive complexity & Halstead metrics
+│   │   ├── latex_linter.py      # Static LaTeX validator & 15+ lint rules
+│   │   ├── template_engine.py   # Pure-Python template inheritance & filter engine
+│   │   ├── export_manager.py    # Multi-format exporter (HTML, DOCX, Text, Overleaf, Manifest)
 │   │   └── README.md
 │   │
 │   ├── __init__.py

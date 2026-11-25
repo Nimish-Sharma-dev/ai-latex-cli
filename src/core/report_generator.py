@@ -12,6 +12,8 @@ from .citation_manager import CitationManager
 from .fs_manager import FileSystemManager
 from .compiler import LaTeXCompiler
 from .registry_manager import RegistryManager
+from .dependency_scanner import DependencyScanner
+from .complexity_analyzer import ComplexityAnalyzer
 from ..api.llm_client import LLMClient
 
 
@@ -50,6 +52,12 @@ class ReportGenerator:
         target_repo = Path(repo_path).resolve()
         auditor = RepoAuditor(target_repo)
         audit_data = auditor.audit()
+
+        # Run deep dependency & complexity analysis
+        dep_scan = DependencyScanner().scan(target_repo)
+        complexity_data = ComplexityAnalyzer().analyze(target_repo)
+        audit_data["dependency_scan"] = dep_scan
+        audit_data["complexity_analysis"] = complexity_data
 
         # Resolve template (check built-in and dynamically registered custom formats)
         fmt_key = format_type.lower().strip()
@@ -227,6 +235,25 @@ These mathematical invariants provide deterministic bounds that govern classific
                 skills_items.append(f"\\item \\textbf{{{sn}}}: {sd} (Source: \\texttt{{{ss}}})")
             skills_section = f"\n\n\\subsection{{Integrated Skill Capabilities}}\nThe pipeline leverages dynamically stored skills and skill harnesses:\n\\begin{{itemize}}\n" + "\n".join(skills_items) + "\n\\end{{itemize}}"
 
+        # Deep Code Quality & Dependency Summary
+        comp = audit_data.get("complexity_analysis", {})
+        dep_scan = audit_data.get("dependency_scan", {})
+        quality_section = ""
+        if comp:
+            grade = comp.get("quality_grade", "A")
+            avg_cc = comp.get("average_cyclomatic_complexity", 1.0)
+            avg_mi = comp.get("average_maintainability_index", 85.0)
+            tot_fn = comp.get("total_functions", 0)
+            lic_type = dep_scan.get("license", {}).get("type", "Unknown")
+            vuln_count = len(dep_scan.get("vulnerabilities", []))
+            quality_section = (
+                f"\n\n\\subsection{{Static Complexity \\& Supply-Chain Audit}}\n"
+                f"Automated AST complexity profiling across {tot_fn} functions yields an overall "
+                f"Maintainability Index of {avg_mi:.1f} (Quality Grade: \\textbf{{{grade}}}) with a mean "
+                f"cyclomatic complexity of {avg_cc:.2f}. Supply-chain inspection identified license "
+                f"\\texttt{{{lic_type}}} and {vuln_count} known dependency advisories."
+            )
+
         implementation = f"""The technical implementation of {proj} leverages the idiomatic capabilities of {lang}, incorporating modern paradigms such as strict type annotations, asynchronous execution where appropriate, and structured logging.
 
 \\subsection{{Module Breakdown and Topology}}
@@ -235,7 +262,7 @@ The audited codebase exposes the following key architectural modules:
 {modules_latex}
 \\end{{itemize}}
 
-The system integrates key dependencies ({deps_str}) to maintain high throughput and minimize computational overhead. All data interchange structures use validated schemas, ensuring defensive validation against malformed or truncated payloads.{skills_section}"""
+The system integrates key dependencies ({deps_str}) to maintain high throughput and minimize computational overhead. All data interchange structures use validated schemas, ensuring defensive validation against malformed or truncated payloads.{quality_section}{skills_section}"""
 
         # Format harnesses if present
         harness_section = ""
