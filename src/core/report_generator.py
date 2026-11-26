@@ -364,8 +364,9 @@ A key strength of the presented architecture is its complete autonomy: by genera
             for key, body in section_content_map.items():
                 if key in hl:
                     return body
+            safe_h = h.replace("&", r"\&")
             return (
-                f"This section presents a rigorous technical analysis of \\textbf{{{h.replace('&', r'\&')}}} "
+                f"This section presents a rigorous technical analysis of \\textbf{{{safe_h}}} "
                 f"within {proj}, grounded in {lang} across {num_files} modules and {loc:,} lines of code \\cite{{martin2017clean}}."
             )
 
@@ -379,10 +380,11 @@ A key strength of the presented architecture is its complete autonomy: by genera
             "Conclusion",
         ]
         sec_cmd = "chapter" if r"\documentclass" in template_raw and "{report}" in template_raw else "section"
-        body_sections_latex = "\n\n".join(
-            f"\\{sec_cmd}{{{h.replace('&', r'\\&')}}}\n{_content_for_heading(h)}"
-            for h in target_headings
-        )
+        section_blocks = []
+        for h in target_headings:
+            safe_h = h.replace("&", r"\&")
+            section_blocks.append(f"\\{sec_cmd}{{{safe_h}}}\n{_content_for_heading(h)}")
+        body_sections_latex = "\n\n".join(section_blocks)
 
         # Perform comprehensive substitutions
         text = template_raw
