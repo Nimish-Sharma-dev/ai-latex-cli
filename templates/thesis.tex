@@ -1,0 +1,40 @@
+% Template: Undergraduate / Master's Thesis or Dissertation (03-University-Reports)
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[left=1.25in,right=1in,top=0.75in,bottom=0.75in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{cite}
+
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=cyan, citecolor=blue}
+\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, backgroundcolor=\color{gray!10}}
+
+
+\title{\textbf{<<<DOCUMENT_TITLE>>>}}
+\author{<<<AUTHOR_NAME>>> \\ \small <<<INSTITUTION_NAME>>> \\ \small \texttt{<<<AUTHOR_EMAIL>>>}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+<<<ABSTRACT_CONTENT>>>
+\end{abstract}
+
+\textbf{Keywords:} <<<KEYWORDS>>>
+
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+<<<BODY_SECTIONS>>>
+
+<<<BIBLIOGRAPHY_BLOCK>>>
+
+\end{document}

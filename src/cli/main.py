@@ -27,6 +27,9 @@ from ..core.complexity_analyzer import ComplexityAnalyzer
 from ..core.latex_linter import LaTeXLinter
 from ..core.template_engine import TemplateEngine
 from ..core.export_manager import ExportManager
+from ..core.format_catalog import FormatCatalog
+from ..core.prompt_analyzer import PromptAnalyzer
+from ..core.incremental_updater import IncrementalReportUpdater
 from ..api.llm_client import LLMClient
 from ..api import deepseek
 from ..api.config import get_settings
@@ -155,7 +158,11 @@ def report(
     repo_path: str = typer.Argument(".", help="Path to repository to document"),
     format: Optional[str] = typer.Option(
         None, "--format", "-f",
-        help="Report format: ieee, standard, report (thesis), acm, presentation"
+        help="Report format (20+ formats: ieee, ieee_journal, acm, springer-lncs, elsevier, arxiv, prisma, survey, report, thesis, video_article, etc.)"
+    ),
+    headings: Optional[str] = typer.Option(
+        None, "--headings", "-H",
+        help="Comma-separated custom headings to generate exclusively (e.g. 'Introduction,Methodology,Results')"
     ),
     author: str = typer.Option("Engineering Research Team", "--author", "-a", help="Author name"),
     institution: str = typer.Option("Department of Computer Science & Engineering", "--inst", help="Institution name"),
@@ -199,6 +206,8 @@ def report(
     if matched_harnesses:
         console.print(f"[bold magenta][HARNESS IN USE][/bold magenta] Active Harnesses: {', '.join([h['name'] for h in matched_harnesses])}")
 
+    parsed_headings = [h.strip() for h in headings.split(",") if h.strip()] if headings else None
+
     with console.status(f"[bold cyan]Auditing repository and generating {selected_format.upper()} report...[/bold cyan]"):
         generator = ReportGenerator(output_root="outputs")
         res = generator.generate_report(
@@ -206,7 +215,8 @@ def report(
             format_type=selected_format,
             author_name=author,
             institution=institution,
-            author_email=email
+            author_email=email,
+            headings=parsed_headings,
         )
 
     console.print("\n[bold green][SUCCESS] Report Generation Complete![/bold green]")
@@ -225,12 +235,15 @@ def report(
 @app.command()
 def build(
     prompt: Optional[str] = typer.Argument(None, help="Natural language description of the project to create"),
-    format: Optional[str] = typer.Option(None, "--format", "-f", help="Target LaTeX report format"),
-    target_dir: Optional[str] = typer.Option(None, "--dir", "-d", help="Target output folder name")
+    format: Optional[str] = typer.Option(None, "--format", "-f", help="Target LaTeX report format (any of 20+ formats)"),
+    target_dir: Optional[str] = typer.Option(None, "--dir", "-d", help="Target output folder name"),
+    headings: Optional[str] = typer.Option(None, "--headings", "-H", help="Comma-separated headings to generate exclusively"),
+    multi_commit: bool = typer.Option(True, "--multi-commit/--single-commit", help="Stage multiple logical Git commits"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Confirm detected project type, format, and skills without prompting"),
 ):
     """
-    End-to-End Workflow: Code a complete project from prompt,
-    audit what was made, prompt for document format, and generate publication-ready LaTeX with diagrams and citations.
+    End-to-End Workflow: Analyze prompt, confirm project & report format, select best skills,
+    code a complete deployable repository with staged Git commits, and synthesize LaTeX report.
     """
     console.print(Panel.fit("[bold magenta][BUILD] Antigravity Autonomous Project Builder & Reporter[/bold magenta]"))
 
@@ -238,14 +251,41 @@ def build(
     if not project_prompt:
         project_prompt = Prompt.ask("[bold cyan]Enter your project requirements & details[/bold cyan]")
 
+    parsed_headings = [h.strip() for h in headings.split(",") if h.strip()] if headings else None
+    analyzer = PromptAnalyzer()
+    plan = analyzer.analyze(project_prompt, explicit_format=format, explicit_headings=parsed_headings)
+
+    console.print(Panel.fit(
+        f"[bold cyan]Prompt Analysis & Pre-Decision Plan[/bold cyan]\n"
+        f"• Project Type:  [bold green]{plan.project_type}[/bold green]\n"
+        f"• Report Format: [bold yellow]{plan.report_format}[/bold yellow] ({plan.report_format_name})\n"
+        f"• Skills Picked: [cyan]{', '.join(plan.selected_skills)}[/cyan]\n"
+        f"• Headings ({len(plan.headings)}): {', '.join(plan.headings[:6])}{'...' if len(plan.headings) > 6 else ''}",
+        border_style="cyan",
+    ))
+
+    if not yes:
+        if not typer.confirm("Proceed with this project architecture and report format?", default=True):
+            chosen_fmt = Prompt.ask("Enter desired report format ID", default=plan.report_format)
+            plan = analyzer.analyze(project_prompt, explicit_format=chosen_fmt, explicit_headings=parsed_headings)
+
     # 1. Code the project
-    with console.status("[bold green]Coding project architecture, source files, and unit tests...[/bold green]"):
+    with console.status("[bold green]Coding deployable project architecture, DB, API, UI, tests, and Git commits...[/bold green]"):
         coder = ProjectCoder(output_root=".")
-        code_result = coder.code_project(project_prompt, target_dir_name=target_dir)
+        code_result = coder.code_project(
+            project_prompt,
+            target_dir_name=target_dir,
+            analysis=plan,
+            git_init=True,
+            multi_commit=multi_commit,
+        )
 
     console.print(f"\n[bold green][SUCCESS] Codebase successfully generated in:[/bold green] [cyan]{code_result['project_dir']}[/cyan]")
-    for f in code_result["files_created"]:
+    console.print(f"[GIT] Staged Commits: [bold]{len(code_result.get('commits_created', []))}[/bold]")
+    for f in code_result["files_created"][:12]:
         console.print(f"  + [dim]{f}[/dim]")
+    if len(code_result["files_created"]) > 12:
+        console.print(f"  ... and {len(code_result['files_created']) - 12} more files")
 
     # 2. Audit the project
     with console.status("[bold blue]Auditing created project architecture...[/bold blue]"):
@@ -256,8 +296,8 @@ def build(
     console.print(f"  * Files: {audit_data['total_files']} | Total LOC: {audit_data['total_loc']:,}")
     console.print(f"  * Modules: {', '.join([m['path'] for m in audit_data['modules_summary'][:3]])}")
 
-    # 3. Ask for report format
-    selected_format = format
+    # 3. Use pre-decided format from PromptAnalysis unless explicitly overridden
+    selected_format = format or plan.report_format
     reg = RegistryManager()
     custom_formats = reg.list_formats()
 
@@ -293,7 +333,8 @@ def build(
         report_gen = ReportGenerator(output_root="outputs")
         report_res = report_gen.generate_report(
             repo_path=code_result["project_dir"],
-            format_type=selected_format
+            format_type=selected_format,
+            headings=plan.headings if parsed_headings else None,
         )
 
     console.print("\n[bold green][COMPLETE] Project and LaTeX Report Finished![/bold green]")
@@ -905,6 +946,75 @@ def render(
         console.print(f"[bold green][OK][/bold green] Rendered -> [cyan]{out_p}[/cyan]")
     else:
         console.print(rendered)
+
+
+@app.command()
+def analyze(
+    prompt: str = typer.Argument(..., help="Project prompt to analyze"),
+    format: Optional[str] = typer.Option(None, "--format", "-f", help="Override report format"),
+    headings: Optional[str] = typer.Option(None, "--headings", "-H", help="Comma-separated custom headings"),
+    json_output: bool = typer.Option(False, "--json", help="Output analysis as JSON"),
+):
+    """Analyze a project prompt to inspect detected project type, report format, skills, and headings."""
+    parsed_headings = [h.strip() for h in headings.split(",") if h.strip()] if headings else None
+    plan = PromptAnalyzer().analyze(prompt, explicit_format=format, explicit_headings=parsed_headings)
+
+    if json_output:
+        import json
+        console.print_json(json.dumps(plan.to_dict(), indent=2))
+        return
+
+    console.print(Panel.fit(
+        f"[bold cyan]Prompt Analysis[/bold cyan]\n"
+        f"• Project Type:  [bold green]{plan.project_type}[/bold green]\n"
+        f"• Project Slug:  {plan.project_name}\n"
+        f"• Report Format: [bold yellow]{plan.report_format}[/bold yellow] ({plan.report_format_name})\n"
+        f"• Skills:        {', '.join(plan.selected_skills)}\n"
+        f"• Headings:      {', '.join(plan.headings)}",
+        border_style="cyan",
+    ))
+
+
+@app.command(name="update-report")
+def update_report(
+    tex_file: str = typer.Argument(..., help="Path to existing .tex report"),
+    phase: str = typer.Option(..., "--phase", "-p", help="Completed phase: research, survey, architecture, implementation, testing, deployment"),
+    summary: str = typer.Option(..., "--summary", "-s", help="Summary of findings/work completed in this phase"),
+    papers: Optional[str] = typer.Option(None, "--papers", help="Comma-separated paper titles/sources reviewed in this phase"),
+    section: Optional[str] = typer.Option(None, "--section", help="Explicit target section name override"),
+):
+    """Incrementally update an existing LaTeX report and BibTeX after completing a project phase."""
+    tex_path = Path(tex_file)
+    if not tex_path.exists():
+        console.print(f"[red]Error: File not found: {tex_file}[/red]")
+        raise typer.Exit(code=2)
+
+    paper_list = [p.strip() for p in papers.split(",") if p.strip()] if papers else None
+    updater = IncrementalReportUpdater(tex_path.parent)
+    res = updater.update_phase(tex_path, phase=phase, summary_text=summary, papers=paper_list, section_override=section)
+
+    console.print(Panel.fit(
+        f"[bold green][UPDATED][/bold green] Report Phase: [cyan]{res['phase']}[/cyan]\n"
+        f"• Target Section: {res['section']}\n"
+        f"• Papers Cited:   {', '.join(res['papers_added']) if res['papers_added'] else 'None'}\n"
+        f"• Completed:      {', '.join(res['phases_completed'])}",
+        border_style="green",
+    ))
+
+
+@app.command()
+def catalog():
+    """List all 20+ supported academic, research, conference, and technical paper formats."""
+    table = Table(title="Antigravity Master Paper & Report Format Catalog (20+ Formats)", border_style="cyan")
+    table.add_column("Format ID", style="bold green")
+    table.add_column("Category", style="magenta")
+    table.add_column("Name", style="cyan")
+    table.add_column("Template", style="yellow")
+
+    for spec in FormatCatalog.list_formats():
+        table.add_row(spec.id, spec.category, spec.name, spec.template_file)
+
+    console.print(table)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from .compiler import LaTeXCompiler
 from .registry_manager import RegistryManager
 from .dependency_scanner import DependencyScanner
 from .complexity_analyzer import ComplexityAnalyzer
+from .format_catalog import FormatCatalog
 from ..api.llm_client import LLMClient
 
 
@@ -43,7 +44,8 @@ class ReportGenerator:
         author_name: str = "Engineering Research Team",
         institution: str = "Department of Computer Science and Engineering",
         author_email: str = "contact@project-research.org",
-        output_filename: Optional[str] = None
+        output_filename: Optional[str] = None,
+        headings: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
         Orchestrates full audit, figure rendering, citation mapping,
@@ -59,11 +61,14 @@ class ReportGenerator:
         audit_data["dependency_scan"] = dep_scan
         audit_data["complexity_analysis"] = complexity_data
 
-        # Resolve template (check built-in and dynamically registered custom formats)
+        # Resolve template (check custom registry, FormatCatalog (20+ formats), then fallback map)
         fmt_key = format_type.lower().strip()
         custom_fmt = self.registry.match_format(fmt_key)
+        catalog_fmt = FormatCatalog.get_format(fmt_key)
         if custom_fmt:
             template_name = custom_fmt["template_file"]
+        elif catalog_fmt:
+            template_name = catalog_fmt.template_file
         else:
             template_name = self.FORMAT_TEMPLATE_MAP.get(fmt_key, "standard_article.tex")
         template_raw = self.fs_manager.load_template(template_name)
@@ -96,7 +101,8 @@ class ReportGenerator:
             institution=institution,
             author_email=author_email,
             skills=matched_skills,
-            harnesses=matched_harnesses
+            harnesses=matched_harnesses,
+            headings=headings,
         )
 
         # Write .tex file
@@ -138,7 +144,8 @@ class ReportGenerator:
         institution: str,
         author_email: str,
         skills: Optional[List[Dict[str, Any]]] = None,
-        harnesses: Optional[List[Dict[str, Any]]] = None
+        harnesses: Optional[List[Dict[str, Any]]] = None,
+        headings: Optional[List[str]] = None,
     ) -> str:
         """Fills in all template placeholders with dense, rigorous technical content."""
         proj = audit_data["project_name"].replace("-", " ").replace("_", " ").title().replace("&", r"\&")
@@ -330,6 +337,50 @@ A key strength of the presented architecture is its complete autonomy: by genera
         # Bibliography block
         bib_block = citation_mgr.generate_embedded_bibliography()
 
+        # Build dynamic body sections when template uses <<<BODY_SECTIONS>>> or custom headings are requested
+        section_content_map = {
+            "introduction": intro,
+            "background": background,
+            "related work": background,
+            "literature": background,
+            "architecture": architecture,
+            "methodology": architecture,
+            "method": architecture,
+            "implementation": implementation,
+            "setup": implementation,
+            "evaluation": evaluation,
+            "results": evaluation,
+            "testing": evaluation,
+            "discussion": discussion,
+            "conclusion": conclusion,
+            "acknowledgment": acknowledgment,
+        }
+
+        def _content_for_heading(h: str) -> str:
+            hl = h.lower()
+            for key, body in section_content_map.items():
+                if key in hl:
+                    return body
+            return (
+                f"This section presents a rigorous technical analysis of \\textbf{{{h.replace('&', r'\&')}}} "
+                f"within {proj}, grounded in {lang} across {num_files} modules and {loc:,} lines of code \\cite{{martin2017clean}}."
+            )
+
+        target_headings = headings if headings else [
+            "Introduction",
+            "Related Work and Background",
+            "System Architecture and Methodology",
+            "Implementation Details",
+            "Experimental Evaluation and Results",
+            "Discussion and Limitations",
+            "Conclusion",
+        ]
+        sec_cmd = "chapter" if r"\documentclass" in template_raw and "{report}" in template_raw else "section"
+        body_sections_latex = "\n\n".join(
+            f"\\{sec_cmd}{{{h.replace('&', r'\\&')}}}\n{_content_for_heading(h)}"
+            for h in target_headings
+        )
+
         # Perform comprehensive substitutions
         text = template_raw
         substitutions = {
@@ -340,6 +391,7 @@ A key strength of the presented architecture is its complete autonomy: by genera
             "<<<AUTHOR_LOCATION>>>": "Global Workspace",
             "<<<ABSTRACT_CONTENT>>>": abstract,
             "<<<KEYWORDS>>>": keywords,
+            "<<<BODY_SECTIONS>>>": body_sections_latex,
             "<<<SECTION_INTRODUCTION>>>": intro,
             "<<<SECTION_BACKGROUND>>>": background,
             "<<<SECTION_ARCHITECTURE>>>": architecture,
@@ -353,6 +405,14 @@ A key strength of the presented architecture is its complete autonomy: by genera
 
         for token, val in substitutions.items():
             text = text.replace(token, val)
+
+        # If custom headings were explicitly requested on a legacy section-token template,
+        # replace the body between \maketitle/abstract and bibliography with only those headings.
+        if headings and "<<<BODY_SECTIONS>>>" not in template_raw:
+            bib_idx = text.find(r"\begin{thebibliography}")
+            first_sec = re.search(r"\\(?:section|chapter)\*?\{", text)
+            if first_sec and bib_idx != -1 and first_sec.start() < bib_idx:
+                text = text[:first_sec.start()] + body_sections_latex + "\n\n" + text[bib_idx:]
 
         # Sanity check: Ensure absolutely zero <<<PLACEHOLDERS>>> remain
         text = re.sub(r"<<<[A-Z0-9_]+>>>", "", text)

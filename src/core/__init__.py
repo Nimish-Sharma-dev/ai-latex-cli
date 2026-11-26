@@ -13,6 +13,10 @@ from .complexity_analyzer import ComplexityAnalyzer
 from .latex_linter import LaTeXLinter, LintReport, LintIssue, lint_tex_file
 from .template_engine import TemplateEngine, render_template
 from .export_manager import ExportManager
+from .format_catalog import FormatCatalog, PaperFormatSpec, FORMAT_CATALOG
+from .prompt_analyzer import PromptAnalyzer, PromptAnalysis
+from .git_manager import GitManager
+from .incremental_updater import IncrementalReportUpdater
 
 __all__ = [
     "FileSystemManager",
@@ -34,4 +38,11 @@ __all__ = [
     "TemplateEngine",
     "render_template",
     "ExportManager",
+    "FormatCatalog",
+    "PaperFormatSpec",
+    "FORMAT_CATALOG",
+    "PromptAnalyzer",
+    "PromptAnalysis",
+    "GitManager",
+    "IncrementalReportUpdater",
 ]

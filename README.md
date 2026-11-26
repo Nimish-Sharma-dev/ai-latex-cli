@@ -52,6 +52,10 @@ Eliminate the headache of LaTeX boilerplate, package conflicts, manual bibliogra
 * ✅ **Static LaTeX Linter (`latex-ai lint`):** Validates environments, braces, citations, figure paths, duplicate labels, and typography rules with a 0–100 quality score.
 * 🧩 **Template Inheritance Engine (`latex-ai render`):** Pure-Python Jinja2-style `extends`, `block`, `include`, loops, conditionals, and LaTeX auto-escaping.
 * 📦 **Multi-Format Export Manager (`latex-ai export`):** Exports LaTeX projects to HTML5+MathJax, plain text, valid OOXML `.docx`, Overleaf ZIP bundles, `.tar.gz` archives, and SHA-256 `MANIFEST.json`.
+* 🧭 **Prompt Analyzer & Pre-Decision (`latex-ai analyze`):** Inspects prompts to determine project type (`fullstack_web`, `api_service`, `ml_pipeline`, `mobile_android`, `cli_tool`, `research_paper`), optimal format, skills, and target headings before building.
+* 📚 **20+ Academic & Technical Format Catalog (`latex-ai catalog`):** Supports IEEE Conference & Journal, ACM, Springer LNCS, Elsevier, Springer Nature, arXiv, IMRaD, PRISMA, Survey, VTU Report, Thesis, Proposal, Technical/Lab/Case Study, GitHub Docs, Software Design, Poster, Beamer Slides, and Video Article.
+* 🔁 **Incremental Phase Report Updates (`latex-ai update-report`):** Updates existing LaTeX manuscripts and `references.bib` incrementally after each research, survey, implementation, or evaluation phase.
+* 🔀 **Deployable End-to-End Repos & Staged Git Commits:** `latex-ai build` scaffolds SQLite/SQL schemas, FastAPI + token-bucket traffic middleware, ML pipelines, responsive frontends, Android Gradle builds, Dockerfiles, and staged multi-commit Git history.
 
 ---
 
