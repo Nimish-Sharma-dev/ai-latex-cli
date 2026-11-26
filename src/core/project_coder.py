@@ -7,7 +7,10 @@ Android Gradle builds, Dockerfiles, and staged Git commits.
 
 from pathlib import Path
 from typing import Dict, Any, List, Optional
-from ..api.llm_client import LLMClient
+try:
+    from ..api.llm_client import LLMClient
+except ImportError:
+    from api.llm_client import LLMClient
 from .prompt_analyzer import PromptAnalyzer, PromptAnalysis
 from .git_manager import GitManager
 

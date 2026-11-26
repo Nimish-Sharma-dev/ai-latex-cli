@@ -14,25 +14,45 @@ from rich.table import Table
 from rich.panel import Panel
 from rich.prompt import Prompt
 
-# Import core modules
-from ..core.fs_manager import FileSystemManager, select_template
-from ..core.compiler import LaTeXCompiler, compile_tex_to_pdf
-from ..core.repo_auditor import RepoAuditor
-from ..core.report_generator import ReportGenerator
-from ..core.project_coder import ProjectCoder
-from ..core.registry_manager import RegistryManager
-from ..core.markdown_converter import MarkdownConverter
-from ..core.dependency_scanner import DependencyScanner
-from ..core.complexity_analyzer import ComplexityAnalyzer
-from ..core.latex_linter import LaTeXLinter
-from ..core.template_engine import TemplateEngine
-from ..core.export_manager import ExportManager
-from ..core.format_catalog import FormatCatalog
-from ..core.prompt_analyzer import PromptAnalyzer
-from ..core.incremental_updater import IncrementalReportUpdater
-from ..api.llm_client import LLMClient
-from ..api import deepseek
-from ..api.config import get_settings
+# Import core modules (support both `src.*` repo-root imports and top-level installed package imports)
+try:
+    from ..core.fs_manager import FileSystemManager, select_template
+    from ..core.compiler import LaTeXCompiler, compile_tex_to_pdf
+    from ..core.repo_auditor import RepoAuditor
+    from ..core.report_generator import ReportGenerator
+    from ..core.project_coder import ProjectCoder
+    from ..core.registry_manager import RegistryManager
+    from ..core.markdown_converter import MarkdownConverter
+    from ..core.dependency_scanner import DependencyScanner
+    from ..core.complexity_analyzer import ComplexityAnalyzer
+    from ..core.latex_linter import LaTeXLinter
+    from ..core.template_engine import TemplateEngine
+    from ..core.export_manager import ExportManager
+    from ..core.format_catalog import FormatCatalog
+    from ..core.prompt_analyzer import PromptAnalyzer
+    from ..core.incremental_updater import IncrementalReportUpdater
+    from ..api.llm_client import LLMClient
+    from ..api import deepseek
+    from ..api.config import get_settings
+except ImportError:
+    from core.fs_manager import FileSystemManager, select_template
+    from core.compiler import LaTeXCompiler, compile_tex_to_pdf
+    from core.repo_auditor import RepoAuditor
+    from core.report_generator import ReportGenerator
+    from core.project_coder import ProjectCoder
+    from core.registry_manager import RegistryManager
+    from core.markdown_converter import MarkdownConverter
+    from core.dependency_scanner import DependencyScanner
+    from core.complexity_analyzer import ComplexityAnalyzer
+    from core.latex_linter import LaTeXLinter
+    from core.template_engine import TemplateEngine
+    from core.export_manager import ExportManager
+    from core.format_catalog import FormatCatalog
+    from core.prompt_analyzer import PromptAnalyzer
+    from core.incremental_updater import IncrementalReportUpdater
+    from api.llm_client import LLMClient
+    from api import deepseek
+    from api.config import get_settings
 
 # Set console encoding safely on Windows
 if sys.platform == "win32":

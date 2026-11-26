@@ -15,7 +15,10 @@ from .registry_manager import RegistryManager
 from .dependency_scanner import DependencyScanner
 from .complexity_analyzer import ComplexityAnalyzer
 from .format_catalog import FormatCatalog
-from ..api.llm_client import LLMClient
+try:
+    from ..api.llm_client import LLMClient
+except ImportError:
+    from api.llm_client import LLMClient
 
 
 class ReportGenerator:
