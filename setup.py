@@ -23,20 +23,31 @@ Domain Context:
     content generation via the DeepSeek API.
 """
 
+from pathlib import Path
 from setuptools import setup, find_packages
 
 # Read the long description from the project README
-with open("README.md", encoding="utf-8") as f:
-    long_description = f.read()
+readme_path = Path(__file__).parent / "README.md"
+long_description = readme_path.read_text(encoding="utf-8") if readme_path.exists() else ""
 
-# Read runtime dependencies from requirements.txt
-# (excludes dev/test-only packages by convention)
-with open("requirements.txt", encoding="utf-8") as f:
-    # Filter out comment lines and blank lines
+# Read runtime dependencies from requirements.txt safely
+req_path = Path(__file__).parent / "requirements.txt"
+if req_path.exists():
     install_requires = [
         line.strip()
-        for line in f
-        if line.strip() and not line.startswith("#")
+        for line in req_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+else:
+    install_requires = [
+        "typer[all]>=0.12.0",
+        "rich>=13.7.0",
+        "pydantic>=2.7.0",
+        "pydantic-settings>=2.2.1",
+        "python-dotenv>=1.0.1",
+        "matplotlib>=3.8.0",
+        "pillow>=10.0.0",
+        "regex>=2024.4.16",
     ]
 
 setup(
