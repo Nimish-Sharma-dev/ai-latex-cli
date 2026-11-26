@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ai-latex-harness": {
+      "command": "python",
+      "args": ["-m", "harness.mcp_server", "--workspace", "."]
+    }
+  }
+}

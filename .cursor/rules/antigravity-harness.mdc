@@ -1,0 +1,14 @@
+---
+description: Antigravity Project & LaTeX Report Harness Workflow
+alwaysApply: true
+---
+
+# Antigravity IDE Harness Rules
+
+When asked to build a project, audit a codebase, or generate a LaTeX report/paper:
+
+1. **Analyze First**: Call `analyze_prompt` on the user's request to determine `project_type`, `report_format` (from 20+ formats via `list_formats`), `selected_skills`, and `headings`. Confirm with the user or proceed if clear.
+2. **Custom Headings**: If the user specifies report headings, pass `headings=[...]` to `build_project` or `generate_report` so only those sections are generated.
+3. **End-to-End Deployable Build**: Call `build_project` to scaffold database schemas, API endpoints, traffic rate-limiting, ML pipelines, frontend UI, Android Gradle builds (if mobile), Dockerfiles, tests, and staged Git commits.
+4. **Incremental Phase Updates**: After completing research, literature survey rounds, implementation, or testing, call `update_report_phase` with the phase summary and reviewed `papers` to update the `.tex` manuscript and `references.bib`.
+5. **Quality Verification**: Run `lint_latex`, `analyze_complexity`, and `scan_dependencies` before finalizing or exporting (`export_project`).

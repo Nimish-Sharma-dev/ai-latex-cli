@@ -87,6 +87,8 @@ setup(
     # that calls the `app` object from src/cli/main.py
     entry_points={
         "console_scripts": [
+            "ai-latex-harness=harness.mcp_server:main",
+            "ai-latex-mcp=harness.mcp_server:main",
             "latex-ai=cli.main:app",
         ],
     },
