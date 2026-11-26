@@ -1,25 +1,19 @@
-# 🚀 Future Scope & Architectural Roadmap
+# Future Scope & Roadmap
 
-The AI-LaTeX CLI provides an autonomous, intelligent document generation and codebase reporting system. As document preparation and research workflows continue to evolve, several enhancements are planned:
+Planned enhancements for the AI LaTeX & Project Harness:
 
 ## 1. Cloud & Collaborative Compilation
-- [ ] Direct Overleaf API synchronization for collaborative real-time authoring.
-- [ ] Distributed cloud compilation runner via Docker & Tectonic containers.
+- Direct Overleaf API synchronization for collaborative authoring.
+- Containerized compilation runner via Docker and Tectonic.
 
-## 2. Advanced Multi-Modal Codebase Auditing
-- [ ] Semantic AST embedding search for automatic function-to-paragraph mapping.
-- [ ] Automatic screenshot capture via Playwright / Puppeteer for live web frontend repositories.
-- [ ] Interactive 3D molecular and biomedical data visualization integrations.
+## 2. Semantic Codebase Auditing
+- Embedding-based function-to-section mapping for large polyglot repositories.
+- Automated Playwright screenshot capture for generated web frontends.
 
-## 3. Dynamic Citation Resolution
-- [ ] Live integration with Europe PMC, arXiv, OpenAlex, and PubMed APIs to resolve DOI links and author bibliographies dynamically.
-- [ ] Automated reference cross-verification to prevent hallucinated paper citations.
+## 3. Live Citation Resolution
+- Direct metadata resolution against arXiv, OpenAlex, Europe PMC, and PubMed APIs.
+- Automated DOI verification to prevent unverified bibliography entries.
 
-## 4. Multi-Format Export
-- [ ] Typst support as a lightweight, lightning-fast alternative to LaTeX.
-- [ ] Markdown / Quarto dual-targeting.
-- [ ] DOCX and HTML multi-channel exports.
-
-## 5. Community & Plugin Ecosystem
-- [ ] Plugin architecture for community-contributed templates and custom evaluation harnesses.
-- [ ] Standalone binaries and cross-platform distribution.
+## 4. Additional Output Targets
+- Typst output target alongside LaTeX.
+- Quarto dual-targeting.

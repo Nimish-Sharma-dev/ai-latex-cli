@@ -1,24 +1,10 @@
-# Continuous Integration & Automation Workflows
+# GitHub Actions CI/CD Workflows
 
-This directory contains GitHub Actions workflow configurations for the **AI LaTeX CLI** project.
+`main-ci.yml` runs on every push and pull request to `main`:
 
----
-
-## 🛠️ Workflows
-
-### `main-ci.yml` — Automated CI Test Suite
-Automatically triggered on all pushes and pull requests targeting the `main` branch:
-
-1. **Linting & Code Integrity (`lint`):**
-   - Validates Python syntax and checks for critical errors across all modules using `flake8`.
-
-2. **Cross-Platform Matrix Testing (`test`):**
-   - Tests across **Ubuntu** and **Windows** runners.
-   - Evaluates compatibility on **Python 3.10, 3.11, 3.12, and 3.13**.
-   - Validates installation of dependencies and the editable CLI entry point (`pip install -e .`).
-   - Verifies the `latex-ai` binary execution and `--help` response.
-   - Executes the full test suite using `pytest`.
-
-3. **Package Distribution Verification (`package`):**
-   - Builds both source distribution (`sdist`) and binary wheel (`bdist_wheel`).
-   - Runs `twine check` to guarantee metadata compliance for PyPI releases.
+1. **Lint & Code Style**: Runs `flake8` for syntax errors and undefined names (`E9,F63,F7,F82`).
+2. **Test Matrix**: Runs across `ubuntu-latest` and `windows-latest` on Python `3.10`, `3.11`, `3.12`, and `3.13`:
+   - Installs package in editable mode (`pip install -e .`)
+   - Verifies installed entrypoints (`latex-ai --help`)
+   - Executes `python -m pytest -v --tb=short tests/`
+3. **Package Build**: Builds sdist and wheel via `python -m build` and validates distributions with `twine check dist/*`.
