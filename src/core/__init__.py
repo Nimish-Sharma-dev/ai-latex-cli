@@ -17,6 +17,16 @@ from .format_catalog import FormatCatalog, PaperFormatSpec, FORMAT_CATALOG
 from .prompt_analyzer import PromptAnalyzer, PromptAnalysis
 from .git_manager import GitManager
 from .incremental_updater import IncrementalReportUpdater
+from .bibliography_validator import BibliographyValidator, BibValidationReport, BibIssue
+from .plagiarism_checker import PlagiarismChecker, PlagiarismReport, PlagiarismMatch
+from .document_differ import DocumentDiffer, DocumentDiffReport, SectionDiff
+from .table_generator import TableGenerator
+from .equation_renderer import EquationRenderer, EquationReport, EquationIssue
+from .glossary_manager import GlossaryManager, GlossaryEntry
+from .cross_reference_checker import CrossReferenceChecker, CrossRefReport, RefIssue
+from .word_counter import WordCounter, WordCountReport
+from .template_previewer import TemplatePreviewer, TemplatePreview
+from .document_stats import DocumentStats, ReadabilityReport
 
 __all__ = [
     "FileSystemManager",
@@ -45,4 +55,28 @@ __all__ = [
     "PromptAnalysis",
     "GitManager",
     "IncrementalReportUpdater",
+    "BibliographyValidator",
+    "BibValidationReport",
+    "BibIssue",
+    "PlagiarismChecker",
+    "PlagiarismReport",
+    "PlagiarismMatch",
+    "DocumentDiffer",
+    "DocumentDiffReport",
+    "SectionDiff",
+    "TableGenerator",
+    "EquationRenderer",
+    "EquationReport",
+    "EquationIssue",
+    "GlossaryManager",
+    "GlossaryEntry",
+    "CrossReferenceChecker",
+    "CrossRefReport",
+    "RefIssue",
+    "WordCounter",
+    "WordCountReport",
+    "TemplatePreviewer",
+    "TemplatePreview",
+    "DocumentStats",
+    "ReadabilityReport",
 ]
