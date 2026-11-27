@@ -1,14 +1,31 @@
-name: CI Test Suite
+# =============================================================================
+# AI LaTeX CLI — Continuous Integration
+# =============================================================================
+# Triggers on push/PR to main. Runs lint, type-check, test matrix with
+# coverage, package build verification, and an optional PyPI publish on tags.
+# =============================================================================
+
+name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+    tags: ["v*"]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+# Cancel redundant runs on the same branch/PR
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
+  # ── 1. Lint & Static Analysis ──────────────────────────────────────────────
   lint:
-    name: Lint & Code Style
+    name: Lint & Static Analysis
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -18,26 +35,59 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
-      - name: Install Linting Tools
+      - name: Install Lint & Type-Check Tools
         run: |
           python -m pip install --upgrade pip
-          pip install flake8
+          pip install flake8 isort black mypy
+          pip install -r requirements.txt
+          pip install -e .
 
-      - name: Run Flake8 Syntax & Critical Error Check
+      - name: Flake8 — Syntax & Critical Errors
         run: |
-          # stop the build if there are Python syntax errors or undefined names
-          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=.agent,.venv,venv,build,dist
+          flake8 . --count --select=E9,F63,F7,F82 \
+            --show-source --statistics \
+            --exclude=.agent,.venv,venv,build,dist,.git,__pycache__
 
+      - name: Flake8 — Style Warnings (non-blocking)
+        continue-on-error: true
+        run: |
+          flake8 . --count --max-complexity=12 --max-line-length=120 \
+            --statistics \
+            --exclude=.agent,.venv,venv,build,dist,.git,__pycache__
+
+      - name: isort — Import Order Check
+        continue-on-error: true
+        run: |
+          isort --check-only --diff --profile black src/ tests/
+
+      - name: black — Formatting Check
+        continue-on-error: true
+        run: |
+          black --check --diff --line-length 120 src/ tests/
+
+      - name: mypy — Static Type Check
+        continue-on-error: true
+        run: |
+          mypy src/ --ignore-missing-imports --no-error-summary || true
+
+  # ── 2. Test Matrix ─────────────────────────────────────────────────────────
   test:
-    name: Test on ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    name: Test · ${{ matrix.os }} · Python ${{ matrix.python-version }}
     needs: lint
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
+        exclude:
+          # Save runner minutes — skip macOS on older Pythons
+          - os: macos-latest
+            python-version: "3.10"
+          - os: macos-latest
+            python-version: "3.11"
 
     steps:
       - name: Checkout Code
@@ -57,17 +107,38 @@ jobs:
           pip install -e .
 
       - name: Verify CLI Entrypoint
-        run: |
-          latex-ai --help
+        run: latex-ai --help
 
-      - name: Run Unit Tests with Pytest
+      - name: Run Tests with Coverage
         run: |
-          python -m pytest -v --tb=short tests/
+          python -m pytest tests/ \
+            -v --tb=short \
+            --cov=cli --cov=core --cov=api --cov=harness \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            --junitxml=results.xml
 
+      - name: Upload Coverage Report
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+          retention-days: 14
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: results.xml
+          retention-days: 14
+
+  # ── 3. Package Build Verification ──────────────────────────────────────────
   package:
-    name: Verify Package Build
-    runs-on: ubuntu-latest
+    name: Build & Verify Package
     needs: test
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -76,10 +147,41 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
-      - name: Build Distribution Packages
+      - name: Build sdist & wheel
         run: |
           python -m pip install --upgrade pip
           pip install build twine
           python -m build
-          twine check dist/*
+
+      - name: Validate Distributions
+        run: twine check dist/*
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+          retention-days: 30
+
+  # ── 4. Publish to PyPI (only on version tags) ──────────────────────────────
+  publish:
+    name: Publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write          # Required for trusted publishing
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ai-latex-cli/
+    steps:
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
